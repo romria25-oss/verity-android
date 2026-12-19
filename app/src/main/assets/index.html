@@ -1,0 +1,38 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>VERITY</title><style>
+*{box-sizing:border-box}body{margin:0;background:#090807;color:white;font:16px Arial;overflow:hidden}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}#top{display:flex;justify-content:space-between;padding:12px;font-weight:bold}#msg{position:absolute;top:18%;width:100%;text-align:center;font-size:22px}#pad{position:absolute;bottom:15px;left:12px;display:grid;grid-template-columns:55px 55px 55px;gap:5px;pointer-events:auto}button{background:#211b18dd;color:white;border:1px solid #aaa;border-radius:12px;padding:14px;font-weight:bold;touch-action:none}#up{grid-column:2}#left{grid-column:1}#down{grid-column:2}#right{grid-column:3}#hide{position:absolute;right:15px;bottom:20px;pointer-events:auto}#start{position:fixed;inset:0;background:#090807ee;display:grid;place-items:center;text-align:center;padding:25px}#start button{background:#a21e17;font-size:19px}#meter{position:absolute;bottom:90px;left:25%;width:50%;height:8px;background:#333;border-radius:8px}#bar{height:100%;width:0;background:#f33;border-radius:8px}
+</style></head><body><div id="hud"><div id="top"><span>VERITY: HE HEARS YOU</span><span id="timer">НОЧЬ 1</span></div><div id="msg">Найди выход. Не шуми.</div><div id="meter"><div id="bar"></div></div><div id="pad"><button id="up">▲</button><button id="left">◀</button><button id="down">▼</button><button id="right">▶</button></div><button id="hide">ПРЯТАТЬСЯ</button></div><div id="start"><div><h1>VERITY</h1><h2>HE HEARS YOU</h2><p>Найди выход из дома. Верити слышит громкие звуки через микрофон.</p><button id="go">НАЧАТЬ И РАЗРЕШИТЬ МИКРОФОН</button><p style="font-size:12px;color:#aaa">Звук анализируется локально, не записывается и не отправляется.</p></div></div>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new T.Scene();scene.background=new T.Color(0x080706);scene.fog=new T.Fog(0x080706,5,23);
+const camera=new T.PerspectiveCamera(72,innerWidth/innerHeight,.1,80);camera.position.set(0,1.6,7);
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.appendChild(renderer.domElement);
+scene.add(new T.HemisphereLight(0x93816d,0x120d09,1));const lamp=new T.PointLight(0xffc98a,25,12);camera.add(lamp);scene.add(camera);
+const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.95});
+function box(x,y,z,a,b,c,m){let o=new T.Mesh(new T.BoxGeometry(a,b,c),m);o.position.set(x,y,z);scene.add(o);return o}
+let wall=mat(0x4b3b2e),floor=mat(0x211c18),wood=mat(0x38281d),skin=mat(0x795b3b);
+box(0,-.15,0,20,.3,24,floor);box(0,3.2,0,20,.3,24,wood);for(let x of [-10,10])box(x,1.5,0,.3,3,24,wall);for(let z of [-12,12])box(0,1.5,z,20,3,.3,wall);
+[[-5,-5,.35,8],[4,-5,7,.35],[-2,1,7,.35],[5,5,.35,7],[-6,7,5,.35],[1,-9,5,.35]].forEach(([x,z,a,b])=>box(x,1,z,a,2,b,wall));
+box(0,1,-11.7,2,2,.15,mat(0x8c4c22));
+const monster=new T.Group();scene.add(monster);
+function part(g,x,y,z,sx,sy,sz,m){let o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);monster.add(o);return o}
+part(new T.CylinderGeometry(.42,.52,1.6,12),0,1,0,1,1,1,skin);
+part(new T.SphereGeometry(.65,20,16),0,2.25,0,1,1,1,skin);
+part(new T.SphereGeometry(.4,16,12),0,2.2,-.48,.8,1.2,.4,mat(0x100403));
+for(let x of [-.22,.22])part(new T.SphereGeometry(.055,8,8),x,2.5,-.55,1,1,1,mat(0x020202));
+for(let x of [-.45,.45])part(new T.CylinderGeometry(.1,.14,1.7,8),x,.9,0,1,1,1,skin);
+for(let x of [-.2,.2])part(new T.CylinderGeometry(.13,.12,1.2,8),x,-.1,0,1,1,1,skin);
+monster.position.set(-6,0,-7);
+let px=0,pz=7,angle=Math.PI,keys={},noise=0,hidden=false,alive=true,won=false,last=0;
+function bind(id,k){let e=document.getElementById(id);e.onpointerdown=v=>{v.preventDefault();keys[k]=true};['pointerup','pointercancel','pointerleave'].forEach(n=>e.addEventListener(n,()=>keys[k]=false))}
+bind('up','w');bind('down','s');bind('left','a');bind('right','d');
+let lookX=null;renderer.domElement.addEventListener('pointerdown',e=>lookX=e.clientX);renderer.domElement.addEventListener('pointermove',e=>{if(lookX!==null){angle-=(e.clientX-lookX)*.008;lookX=e.clientX}});renderer.domElement.addEventListener('pointerup',()=>lookX=null);
+const hide=document.getElementById('hide');hide.onpointerdown=()=>hidden=true;hide.onpointerup=()=>hidden=false;
+document.getElementById('go').onclick=async()=>{document.getElementById('start').style.display='none';try{let stream=await navigator.mediaDevices.getUserMedia({audio:true});let ctx=new AudioContext(),src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);let data=new Uint8Array(an.frequencyBinCount);function listen(){an.getByteTimeDomainData(data);let sum=0;for(let v of data){let d=(v-128)/128;sum+=d*d}noise=Math.min(1,Math.sqrt(sum/data.length)*6);document.getElementById('bar').style.width=noise*100+'%';requestAnimationFrame(listen)}listen()}catch(e){document.getElementById('msg').textContent='Микрофон недоступен — не шуми и избегай Верити.'}};
+function loop(t){requestAnimationFrame(loop);let dt=Math.min(.05,(t-last)/1000||0);last=t;if(alive&&!won){let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=hidden?0:2.5;px+=(-Math.sin(angle)*f+Math.cos(angle)*s)*speed*dt;pz+=(-Math.cos(angle)*f-Math.sin(angle)*s)*speed*dt;px=T.MathUtils.clamp(px,-9,9);pz=T.MathUtils.clamp(pz,-11,11);camera.position.set(px,hidden?1:1.6,pz);camera.rotation.set(0,angle,0);
+let dx=px-monster.position.x,dz=pz-monster.position.z,d=Math.hypot(dx,dz),sound=Math.max(noise,(f||s)&&!hidden?.12:0);if(sound>.16||d<4){let v=1+sound*4;monster.position.x+=dx/(d||1)*v*dt;monster.position.z+=dz/(d||1)*v*dt;monster.rotation.y=Math.atan2(dx,dz);document.getElementById('msg').textContent=sound>.4?'ОН УСЛЫШАЛ ТЕБЯ! БЕГИ!':'Верити приближается…'}else{monster.position.x+=Math.sin(t*.0005)*.003;monster.position.z+=Math.cos(t*.0004)*.003}
+if(d<.9){alive=false;document.getElementById('msg').textContent='ВЕРИТИ ТЕБЯ ПОЙМАЛ. Обнови страницу, чтобы начать снова.'}
+if(Math.hypot(px,pz+11.5)<1.5){won=true;document.getElementById('msg').textContent='ТЫ ВЫБРАЛСЯ!'}
+document.getElementById('timer').textContent='НОЧЬ 1 · '+Math.floor(t/1000)+' сек.';
+}renderer.render(scene,camera)}requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
